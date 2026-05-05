@@ -1,5 +1,5 @@
 const readline = require('readline');
-const { callLLM, provideToolResult } = require('./agent');
+const { callLLM } = require('./agent');
 const tools = require('./tools');
 
 const rl = readline.createInterface({
@@ -13,67 +13,87 @@ function askUser() {
     });
 }
 
-function safeParseJSON(text) {
+function extractJSON(text) {
+    if (!text) return null;
+
+    const match = text.match(/\{[\s\S]*\}/);
+    if (!match) return null;
+
     try {
-        return JSON.parse(text);
+        return JSON.parse(match[0]);
     } catch (e) {
         return null;
     }
 }
+
+const toolMap = {
+    writeFile: tools.WRITE_FILE,
+    createFolder: tools.CREATE_FOLDER,
+    openBrowser: tools.OPEN_BROWSER,
+    appendFile: tools.APPEND_FILE,
+};
 
 async function runTool(action) {
     const { tool_name, tool_args } = action;
 
     if (!tool_name) return "Error: Missing tool_name";
 
+    const tool = toolMap[tool_name];
+
+    if (!tool) return `Error: Unknown tool ${tool_name}`;
+
     try {
-        if (tool_name === "writeFile") {
-            return tools.WRITE_FILE(tool_args.filePath, tool_args.content);
-        }
-
-        if (tool_name === "createFolder") {
-            return tools.CREATE_FOLDER(tool_args.folderName);
-        }
-
-        if (tool_name === "openBrowser") {
-            return tools.OPEN_BROWSER(tool_args.filePath);
-        }
-
-        return `Error: Unknown tool ${tool_name}`;
+        return await tool(...Object.values(tool_args || {}));
     } catch (err) {
         return `Error executing tool: ${err.message}`;
     }
 }
 
+async function getValidResponse(input, retries = 2) {
+    while (retries-- >= 0) {
+        const raw = await callLLM(input);
+
+        const parsed = extractJSON(raw);
+
+        if (parsed) return parsed;
+
+        console.log("⚠️ Invalid JSON, retrying...");
+    }
+
+    return null;
+}
+
 async function startCLI() {
     const userInput = await askUser();
 
-    let currentInput = userInput;
+    let currentInput = JSON.stringify({
+        step: "START",
+        content: userInput
+    });
+
     let steps = 0;
     const MAX_STEPS = 50;
 
-    while (true) {
-        steps++;
-        if (steps > MAX_STEPS) {
-            console.log("❌ Max steps reached. Stopping.");
-            break;
-        }
-
+    while (steps++ < MAX_STEPS) {
         console.log("\nAgent is thinking...\n");
 
-        const responseText = await callLLM(currentInput);
-        console.log("Raw Response:\n", responseText);
-
-        const response = safeParseJSON(responseText);
+        const response = await getValidResponse(currentInput);
 
         if (!response) {
-            console.log("❌ Invalid JSON response from agent.");
+            console.log("❌ Failed to get valid response after retries.");
             break;
         }
 
         const { step, content, tool_name, tool_args } = response;
 
-        console.log(`\n🤖 Step: ${step}`);
+        const validSteps = ["START", "THINK", "TOOL", "OUTPUT", "PLAN"];
+
+        if (!validSteps.includes(step)) {
+            console.log("❌ Invalid step:", step);
+            break;
+        }
+
+        console.log(`🤖 Step: ${step}`);
         if (content) console.log(content);
 
         if (step === "OUTPUT") {
@@ -88,18 +108,22 @@ async function startCLI() {
 
             console.log("Tool Result:", result);
 
-            // Send OBSERVE back to agent
             currentInput = JSON.stringify({
                 step: "OBSERVE",
-                content: result
+                tool_name,
+                result
             });
 
-            await provideToolResult(result);
             continue;
         }
 
-        // THINK / START → just continue
-        currentInput = "continue";
+        currentInput = JSON.stringify({
+            step: "CONTINUE"
+        });
+    }
+
+    if (steps >= MAX_STEPS) {
+        console.log("❌ Max steps reached. Stopping.");
     }
 
     rl.close();
