@@ -43,66 +43,6 @@ module.exports = {
         return `Successfully appended to ${filename}`;
     },
 
-    READ_FILE: (filename) => {
-        const filePath = path.join(outputDir, filename);
-
-        if (!fs.existsSync(filePath)) {
-            return `Error: File ${filename} does not exist`;
-        }
-
-        const content = fs.readFileSync(filePath, 'utf8');
-        return content;
-    },
-
-    LIST_FILES: (foldername = "") => {
-        const dirPath = path.join(outputDir, foldername);
-
-        if (!fs.existsSync(dirPath)) {
-            return `Error: Folder ${foldername || "root"} does not exist`;
-        }
-
-        function walk(dir, base = "") {
-            let results = [];
-            const list = fs.readdirSync(dir);
-
-            list.forEach(file => {
-                const fullPath = path.join(dir, file);
-                const relativePath = path.join(base, file);
-
-                if (fs.statSync(fullPath).isDirectory()) {
-                    results.push(relativePath + "/");
-                    results = results.concat(walk(fullPath, relativePath));
-                } else {
-                    results.push(relativePath);
-                }
-            });
-
-            return results;
-        }
-
-        return walk(dirPath).join("\n");
-    },
-
-    UPDATE_FILE: (filename, searchValue, newValue) => {
-        const filePath = path.join(outputDir, filename);
-
-        if (!fs.existsSync(filePath)) {
-            return `Error: File ${filename} does not exist`;
-        }
-
-        let content = fs.readFileSync(filePath, 'utf8');
-
-        if (!content.includes(searchValue)) {
-            return `Error: Pattern not found in ${filename}`;
-        }
-
-        content = content.replace(searchValue, newValue);
-
-        fs.writeFileSync(filePath, content, 'utf8');
-
-        return `Successfully updated ${filename}`;
-    },
-
     FETCH_WEBSITE: async (url) => {
         try {
             new URL(url);
