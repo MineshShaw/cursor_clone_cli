@@ -1,4 +1,4 @@
-# Cursor Clone CLI — Scaler Website Cloner
+# Cursor Clone CLI
 
 Cursor Clone CLI is a small Node.js command-line AI agent that analyzes a target website and incrementally generates a working clone (HTML, CSS, JS) in the `output/` folder. The agent uses a language model via `groq-sdk` to produce a step-by-step plan and file modifications, while helper tools perform file and network operations.
 
