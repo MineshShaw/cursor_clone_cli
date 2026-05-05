@@ -31,6 +31,7 @@ const toolMap = {
     createFolder: tools.CREATE_FOLDER,
     openBrowser: tools.OPEN_BROWSER,
     appendFile: tools.APPEND_FILE,
+    fetchWebsite: tools.FETCH_WEBSITE
 };
 
 async function runTool(action) {

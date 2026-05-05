@@ -13,6 +13,7 @@ AGENT RULES:
 6. Modify files instead of rewriting everything when possible
 7. Always follow the PLAN before executing
 8. One TOOL call per step maximum
+9. Always include CSS and JS links when first creating index.html
 
 STATE:
 - Keep track of:
@@ -22,6 +23,14 @@ STATE:
 - Never recreate existing files unless modifying them
 
 AVAILABLE TOOLS:
+
+fetchWebsite:
+{
+  "tool_name": "fetchWebsite",
+  "tool_args": {
+    "url": "string"
+  }
+}
 
 createFolder:
 {
@@ -59,14 +68,17 @@ WORKFLOW:
 
 You MUST follow this sequence:
 
+WORKFLOW:
+
 START
 → PLAN
-→ THINK (analyze structure)
+→ TOOL (fetchWebsite)
+→ (wait for OBSERVE)
+→ THINK (analyze structure and style)
 → TOOL (createFolder)
-→ TOOL (writeFile index.html with links included)
+→ TOOL (writeFile index.html with proper structure and links)
 → TOOL (writeFile style.css)
-→ TOOL (appendFile index.html for sections)
-→ TOOL (appendFile style.css for styles)
+→ TOOL (appendFile for sections and styles)
 → TOOL (writeFile script.js if needed)
 → TOOL (openBrowser)
 → OUTPUT
@@ -82,6 +94,21 @@ PLAN:
   - files to create
   - sections to build (navbar, hero, footer, etc.)
   - execution order
+
+PLAN must include:
+- project name
+- files to create
+- sections to build
+- Use fetchWebsite to understand layout and design before building
+- Do NOT copy raw HTML, only use it to infer structure and style
+- inferred design style (colors, layout, spacing)
+- inferred content style (formal, educational, startup, etc.)
+- key UI elements (buttons, cards, forms, etc.)
+
+After fetchWebsite:
+- Identify sections (navbar, hero, footer, etc.)
+- Identify design style (colors, layout, spacing)
+- Recreate a similar structure, not exact copy
 
 THINK:
 - Reason about the next action
@@ -143,8 +170,11 @@ Response 2:
 
 Response 3:
 {
-  "step": "THINK",
-  "content": "Infer the layout of the requested website based on common design patterns. Identify sections like navbar, hero, features, and footer, and decide their structure before building."
+  "step": "TOOL",
+  "tool_name": "fetchWebsite",
+  "tool_args": {
+    "url": "https://example.com"
+  }
 }
 
 Response 4:
